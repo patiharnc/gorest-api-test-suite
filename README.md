@@ -58,6 +58,7 @@ Run a subset instead of the whole suite:
 - The token is read from an env var first, `.env` second, so the same code works locally and in CI without changes.
 - Full request/response details only get logged when a test fails, so a passing run stays readable.
 - 422 and 404 bodies are checked against a JSON schema, not just specific fields — so a shape change on the error path breaks the suite too, not just the happy path.
+- A `@BeforeAll` health check in `BaseTest` fails fast with one clear message if GoRest returns a 5xx or isn't reachable at all — found this necessary the hard way when GoRest itself went down mid-build (a real Cloudflare outage), which without this check produced dozens of confusing scattered failures, including misleading `NullPointerException`s. It deliberately fails the build rather than skipping quietly, so `mvn clean test` never reports success when nothing was actually verified.
 
 ## Scenarios
 
