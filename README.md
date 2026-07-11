@@ -81,10 +81,8 @@ Run a subset instead of the whole suite:
 |---|---|---|---|
 | 1 | `POST`, no token | `401` "Authentication failed" | |
 | 2 | `POST`, garbage token | `401` "Invalid Token" | |
-| 3 | `PUT`, no token | `404`, not `401` | found by testing, not assumed — see note below |
+| 3 | `PUT`, no token | `404`, not `401` | asserted on purpose, not a mistake — see [Assumptions](#assumptions) |
 | 4 | `DELETE`, no token | `404`, not `401`; user still exists after | same as above |
-
-Cases 3–4: unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` does. GoRest's docs say 404 also covers "owned by another token" — the same trick GitHub/Stripe use to avoid confirming a private resource exists to someone who shouldn't see it. But `GET /users/{id}` needs no token at all and returns full data to anyone, so there's nothing private here for that trick to protect. Looks more like an auth-middleware shortcut than a real security decision. Either way, I asserted what it actually does, not what I expected.
 
 ### UserValidationTests (13)
 
@@ -148,4 +146,5 @@ Uses an id far outside GoRest's real range (900,000,000+) instead of guessing at
 ## Assumptions
 
 - Cleaning up test data isn't required by the assignment, but I did it anyway since GoRest's sandbox is shared publicly
-- By HTTP convention, a request with no credentials should get `401`. GoRest's `PUT`/`DELETE` return `404` instead — the same "don't confirm a resource exists to someone unauthorized" trick many APIs use for security. I kept the test asserting that real `404` behavior rather than the textbook `401` (see the caveat under `UserAuthTests` above — it's not a clean fit here since the same data is already public via `GET`)
+- Unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` does. GoRest's docs say 404 also covers "owned by another token" — the same trick GitHub/Stripe use to avoid confirming a private resource exists to someone who shouldn't see it. 
+But `GET /users/{id}` needs no token at all and returns full data to anyone, so there's nothing private here for that trick to protect. Looks more like an auth-middleware shortcut than a real security decision. Either way, I kept the test asserting that real `404` behavior rather than the textbook `401`.
