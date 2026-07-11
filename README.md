@@ -6,9 +6,33 @@ REST Assured + JUnit 5 tests for GoRest's public `/users` API ([gorest.co.in](ht
 
 ## How to run
 
-1. Get a free token at [gorest.co.in](https://gorest.co.in/)
-2. `cp .env.example .env` and paste your token in
-3. `mvn clean test` (or `./mvnw clean test` if you don't have Maven installed)
+1. Clone my repo
+
+    ```bash
+    git clone https://github.com/patiharnc/gorest-api-test-suite.git
+    cd gorest-api-test-suite
+    ```
+
+2. Get a free token at [gorest.co.in](https://gorest.co.in/)
+3. Copy .env file
+
+    ```bash
+    cp .env.example .env
+    ```
+
+4. Paste your token replacing `your_token_here`
+
+    ```bash
+    GOREST_API_TOKEN=your_token_here
+    ```
+
+5. Run test
+
+    ```bash
+    mvn clean test
+    ```
+
+    (or `./mvnw clean test` if you don't have Maven installed)
 
 Report: `target/surefire-reports/`. Runs automatically on push via GitHub Actions (`.github/workflows/tests.yml`).
 
@@ -147,5 +171,4 @@ Uses an id far outside GoRest's real range (900,000,000+) instead of guessing at
 ## Assumptions
 
 - Cleaning up test data isn't required by the assignment, but I did it anyway since GoRest's sandbox is shared publicly
-- Unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` does. GoRest's docs say 404 also covers "owned by another token" — the same trick GitHub/Stripe use to avoid confirming a private resource exists to someone who shouldn't see it. 
-But `GET /users/{id}` needs no token at all and returns full data to anyone, so there's nothing private here for that trick to protect. Looks more like an auth-middleware shortcut than a real security decision. Either way, I kept the test asserting that real `404` behavior rather than the textbook `401`.
+- Unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` does. GoRest's docs say 404 also covers "owned by another token" — the same trick GitHub/Stripe use to avoid confirming a private resource exists to someone who shouldn't see it. But `GET /users/{id}` needs no token at all and returns full data to anyone, so there's nothing private here for that trick to protect. Looks more like an auth-middleware shortcut than a real security decision. Either way, I kept the test asserting that real `404` behavior rather than the textbook `401`.
