@@ -1,6 +1,6 @@
-package com.atabank.gorest.client;
+package com.example.gorest.client;
 
-import com.atabank.gorest.config.ConfigManager;
+import com.example.gorest.config.ConfigManager;
 import io.restassured.builder.RequestSpecBuilder;
 import io.restassured.config.LogConfig;
 import io.restassured.config.RestAssuredConfig;

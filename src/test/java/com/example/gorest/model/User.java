@@ -1,4 +1,4 @@
-package com.atabank.gorest.model;
+package com.example.gorest.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 

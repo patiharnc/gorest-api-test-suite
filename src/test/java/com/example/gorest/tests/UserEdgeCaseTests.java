@@ -1,8 +1,8 @@
-package com.atabank.gorest.tests;
+package com.example.gorest.tests;
 
-import com.atabank.gorest.model.ApiError;
-import com.atabank.gorest.model.User;
-import com.atabank.gorest.util.TestDataFactory;
+import com.example.gorest.model.ApiError;
+import com.example.gorest.model.User;
+import com.example.gorest.util.TestDataFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.DisplayName;
@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
-import static com.atabank.gorest.util.ResponseAssertions.assertStatus;
+import static com.example.gorest.util.ResponseAssertions.assertStatus;
 import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -1,6 +1,6 @@
-package com.atabank.gorest.client;
+package com.example.gorest.client;
 
-import com.atabank.gorest.model.User;
+import com.example.gorest.model.User;
 import io.restassured.response.Response;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

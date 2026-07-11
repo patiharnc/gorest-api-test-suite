@@ -1,4 +1,4 @@
-package com.atabank.gorest.config;
+package com.example.gorest.config;
 
 import io.github.cdimascio.dotenv.Dotenv;
 import io.github.cdimascio.dotenv.DotenvException;

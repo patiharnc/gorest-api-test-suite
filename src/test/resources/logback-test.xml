@@ -5,7 +5,7 @@
         </encoder>
     </appender>
 
-    <logger name="com.atabank.gorest" level="INFO"/>
+    <logger name="com.example.gorest" level="INFO"/>
     <logger name="io.restassured" level="WARN"/>
 
     <root level="WARN">

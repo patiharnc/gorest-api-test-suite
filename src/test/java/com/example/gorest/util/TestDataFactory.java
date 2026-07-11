@@ -1,6 +1,6 @@
-package com.atabank.gorest.util;
+package com.example.gorest.util;
 
-import com.atabank.gorest.model.User;
+import com.example.gorest.model.User;
 import net.datafaker.Faker;
 
 import java.util.LinkedHashMap;

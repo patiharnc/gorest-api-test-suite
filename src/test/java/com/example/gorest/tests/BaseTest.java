@@ -1,7 +1,7 @@
-package com.atabank.gorest.tests;
+package com.example.gorest.tests;
 
-import com.atabank.gorest.client.UserApiClient;
-import com.atabank.gorest.config.ConfigManager;
+import com.example.gorest.client.UserApiClient;
+import com.example.gorest.config.ConfigManager;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;

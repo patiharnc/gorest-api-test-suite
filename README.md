@@ -25,7 +25,7 @@ Run a subset instead of the whole suite:
 ├── .env.example                   (token template)
 ├── .github/workflows/tests.yml    (CI)
 └── src/test/
-    ├── java/com/atabank/gorest/
+    ├── java/com/example/gorest/
     │   ├── client/
     │   │   ├── BaseApiClient.java      (base request setup — base URL, auth header, logging)
     │   │   └── UserApiClient.java      (every HTTP call for /users — create, get, list, update, patch, delete)
