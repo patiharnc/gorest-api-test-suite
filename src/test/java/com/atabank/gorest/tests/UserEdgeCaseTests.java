@@ -38,6 +38,101 @@ class UserEdgeCaseTests extends BaseTest {
         assertThat(getResponse.jsonPath().getString("name")).isEqualTo(unicodeName);
     }
 
+    // GoRest doesn't document a max length anywhere; verified via curl that 200 chars is
+    // accepted and 201 is rejected with "is too long (maximum is 200 characters)" — these
+    // two tests pin that exact boundary rather than guessing at it.
+
+    @Test
+    @DisplayName("Name at exactly the 200-character limit is accepted")
+    void createUser_nameAtMaxLength_returns201() {
+        User payload = TestDataFactory.randomUser().toBuilder().name("A".repeat(200)).build();
+
+        Response response = userClient.createUser(payload);
+        trackForCleanup(response.jsonPath().getLong("id"));
+
+        assertStatus(response, 201);
+    }
+
+    @Test
+    @DisplayName("Name one character over the 200-character limit is rejected")
+    void createUser_nameOverMaxLength_returns422() {
+        User payload = TestDataFactory.randomUser().toBuilder().name("A".repeat(201)).build();
+
+        Response response = userClient.createUser(payload);
+
+        assertStatus(response, 422);
+    }
+
+    // Same 200-character limit applies to email (verified via curl), with the same error
+    // message pattern as name — worth its own pair since a server could plausibly enforce
+    // different limits per field even when the message text looks identical.
+
+    @Test
+    @DisplayName("Email at exactly the 200-character limit is accepted")
+    void createUser_emailAtMaxLength_returns201() {
+        User payload = TestDataFactory.randomUser().toBuilder().email(TestDataFactory.emailOfLength(200)).build();
+
+        Response response = userClient.createUser(payload);
+        trackForCleanup(response.jsonPath().getLong("id"));
+
+        assertStatus(response, 201);
+    }
+
+    @Test
+    @DisplayName("Email one character over the 200-character limit is rejected")
+    void createUser_emailOverMaxLength_returns422() {
+        User payload = TestDataFactory.randomUser().toBuilder().email(TestDataFactory.emailOfLength(201)).build();
+
+        Response response = userClient.createUser(payload);
+
+        assertStatus(response, 422);
+    }
+
+    // Verified via curl: a name that's only whitespace is rejected, but leading/trailing
+    // whitespace around a real name is silently accepted and stored exactly as sent — GoRest
+    // doesn't trim it. Worth knowing: untrimmed names are a real source of duplicate-looking
+    // records and failed lookups downstream.
+
+    @Test
+    @DisplayName("Leading and trailing whitespace in a name is accepted and NOT trimmed")
+    void createUser_nameWithSurroundingWhitespace_isStoredVerbatim() {
+        String paddedName = "  " + TestDataFactory.randomName() + "  ";
+        User payload = TestDataFactory.randomUser().toBuilder().name(paddedName).build();
+
+        Response response = userClient.createUser(payload);
+        trackForCleanup(response.jsonPath().getLong("id"));
+
+        assertStatus(response, 201);
+        assertThat(response.jsonPath().getString("name")).isEqualTo(paddedName);
+    }
+
+    // Verified via curl: both gender and status accept mixed-case input ("Male", "Active")
+    // and silently normalize it to lowercase in the response, rather than rejecting it.
+
+    @Test
+    @DisplayName("Mixed-case gender value is accepted and normalized to lowercase")
+    void createUser_mixedCaseGender_isNormalizedToLowercase() {
+        User payload = TestDataFactory.randomUser().toBuilder().gender("Male").build();
+
+        Response response = userClient.createUser(payload);
+        trackForCleanup(response.jsonPath().getLong("id"));
+
+        assertStatus(response, 201);
+        assertThat(response.jsonPath().getString("gender")).isEqualTo("male");
+    }
+
+    @Test
+    @DisplayName("Mixed-case status value is accepted and normalized to lowercase")
+    void createUser_mixedCaseStatus_isNormalizedToLowercase() {
+        User payload = TestDataFactory.randomUser().toBuilder().status("Active").build();
+
+        Response response = userClient.createUser(payload);
+        trackForCleanup(response.jsonPath().getLong("id"));
+
+        assertStatus(response, 201);
+        assertThat(response.jsonPath().getString("status")).isEqualTo("active");
+    }
+
     @Test
     @DisplayName("Created user response matches the documented GoRest user schema")
     void createUser_responseMatchesJsonSchema() {

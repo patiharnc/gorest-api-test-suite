@@ -62,6 +62,18 @@ class UserValidationTests extends BaseTest {
     }
 
     @Test
+    @DisplayName("A whitespace-only name returns 422, same as a genuinely blank one")
+    void createUser_whitespaceOnlyName_returns422() {
+        Map<String, Object> payload = TestDataFactory.validUserMap();
+        payload.put("name", "   ");
+
+        Response response = userClient.createUser(payload);
+
+        assertStatus(response, 422);
+        assertValidationError(response, "name", "blank");
+    }
+
+    @Test
     @DisplayName("Creating two users with the same email returns 422 on the second attempt")
     void createUser_duplicateEmail_returns422() {
         Map<String, Object> payload = TestDataFactory.validUserMap();

@@ -36,6 +36,20 @@ public final class TestDataFactory {
         return "qa.%s.%s@example-test.com".formatted(uniqueFragment, FAKER.number().digits(4));
     }
 
+    private static final String LENGTH_PROBE_DOMAIN = "@example-test.com";
+
+    /**
+     * A syntactically valid email of exactly {@code totalLength} characters, still carrying
+     * a random unique prefix (for boundary tests, where the exact length matters but the
+     * value still must not collide with data left over from a previous run).
+     */
+    public static String emailOfLength(int totalLength) {
+        String uniquePrefix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        int localPartLength = totalLength - LENGTH_PROBE_DOMAIN.length();
+        String localPart = uniquePrefix + "a".repeat(Math.max(0, localPartLength - uniquePrefix.length()));
+        return localPart + LENGTH_PROBE_DOMAIN;
+    }
+
     public static String randomName() {
         return FAKER.name().fullName();
     }
