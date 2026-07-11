@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static com.atabank.gorest.util.ResponseAssertions.assertStatus;
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 
 @Tag("not-found")
 @DisplayName("Not found handling")
@@ -20,11 +21,13 @@ class UserNotFoundTests extends BaseTest {
     }
 
     @Test
-    @DisplayName("GET /users/{id} for a non-existent user returns 404")
+    @DisplayName("GET /users/{id} for a non-existent user returns 404 with a schema-conformant error body")
     void getUser_nonExistentId_returns404() {
         Response response = userClient.getUser(nonExistentUserId());
 
         assertStatus(response, 404);
+        // Representative check that 404 bodies conform to GoRest's {"message": "..."} contract.
+        response.then().assertThat().body(matchesJsonSchemaInClasspath("schemas/error-message-schema.json"));
     }
 
     @Test

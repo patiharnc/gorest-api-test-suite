@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "GoRest Validation Error (422)",
+  "type": "array",
+  "minItems": 1,
+  "items": {
+    "type": "object",
+    "required": ["field", "message"],
+    "properties": {
+      "field": { "type": "string" },
+      "message": { "type": "string" }
+    },
+    "additionalProperties": false
+  }
+}

@@ -1,5 +1,6 @@
 package com.atabank.gorest.tests;
 
+import com.atabank.gorest.model.User;
 import com.atabank.gorest.util.TestDataFactory;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.DisplayName;
@@ -13,6 +14,7 @@ import java.util.Map;
 import static com.atabank.gorest.util.ResponseAssertions.assertHasValidationErrorForField;
 import static com.atabank.gorest.util.ResponseAssertions.assertStatus;
 import static com.atabank.gorest.util.ResponseAssertions.assertValidationError;
+import static io.restassured.module.jsv.JsonSchemaValidator.matchesJsonSchemaInClasspath;
 
 @Tag("validation")
 @DisplayName("Field validation and error handling")
@@ -30,12 +32,15 @@ class UserValidationTests extends BaseTest {
     }
 
     @Test
-    @DisplayName("Invalid email format returns 422")
+    @DisplayName("Invalid email format returns 422 with a schema-conformant error body")
     void createUser_invalidEmailFormat_returns422() {
         Response response = userClient.createUser(TestDataFactory.userMapWithInvalidEmail());
 
         assertStatus(response, 422);
         assertValidationError(response, "email", "invalid");
+        // Representative check that 422 bodies conform to GoRest's [{field, message}] contract,
+        // not just that this specific field/message pair happens to be present.
+        response.then().assertThat().body(matchesJsonSchemaInClasspath("schemas/validation-error-schema.json"));
     }
 
     @Test
@@ -69,5 +74,47 @@ class UserValidationTests extends BaseTest {
 
         assertStatus(second, 422);
         assertValidationError(second, "email", "already been taken");
+    }
+
+    /*
+     * Every case above exercises validation via POST only. These three prove the same
+     * validation engine also runs on PUT/PATCH — a real, previously-unverified gap, since
+     * a server could plausibly validate a full create differently from an update.
+     */
+
+    @Test
+    @DisplayName("PUT with an invalid email format returns 422")
+    void updateUser_invalidEmailFormat_returns422() {
+        User existing = userClient.createUserAndGet(TestDataFactory.randomUser());
+        trackForCleanup(existing.getId());
+
+        Response response = userClient.updateUser(existing.getId(), existing.toBuilder().email("not-a-valid-email").build());
+
+        assertStatus(response, 422);
+        assertValidationError(response, "email", "invalid");
+    }
+
+    @Test
+    @DisplayName("PUT with an invalid gender value returns 422")
+    void updateUser_invalidGender_returns422() {
+        User existing = userClient.createUserAndGet(TestDataFactory.randomUser());
+        trackForCleanup(existing.getId());
+
+        Response response = userClient.updateUser(existing.getId(), existing.toBuilder().gender("alien").build());
+
+        assertStatus(response, 422);
+        assertHasValidationErrorForField(response, "gender");
+    }
+
+    @Test
+    @DisplayName("PATCH with an invalid status value returns 422")
+    void patchUser_invalidStatus_returns422() {
+        User existing = userClient.createUserAndGet(TestDataFactory.randomUser());
+        trackForCleanup(existing.getId());
+
+        Response response = userClient.patchUser(existing.getId(), Map.of("status", "on-vacation"));
+
+        assertStatus(response, 422);
+        assertHasValidationErrorForField(response, "status");
     }
 }

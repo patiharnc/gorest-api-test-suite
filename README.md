@@ -1,79 +1,128 @@
 # GoRest API Test Suite
 
-A REST Assured + JUnit 5 API automation suite for the [GoRest](https://gorest.co.in/public/v2) public `/users` API, built for ATA Bank of Canada's QA Engineer take-home exam.
+REST Assured + JUnit 5 tests for GoRest's public `/users` API ([gorest.co.in](https://gorest.co.in/public/v2)). Take-home exam for ATA Bank of Canada's QA Engineer role.
 
-26 test scenarios across CRUD, authentication, validation, not-found handling, and edge cases — all run against the **live** GoRest API (no mocking).
+29 tests, all run against the live API — no mocks.
 
 ## How to run
 
-**Prerequisites:** a GoRest account and API token (register at https://gorest.co.in/).
+1. Get a free token at [gorest.co.in](https://gorest.co.in/)
+2. `cp .env.example .env` and paste your token in
+3. `mvn clean test` (or `./mvnw clean test` if you don't have Maven installed)
 
-1. Clone the repo and copy the env template:
-   ```
-   cp .env.example .env
-   ```
-2. Edit `.env` and set your token:
-   ```
-   GOREST_API_TOKEN=your_token_here
-   ```
-3. Run the suite:
-   ```
-   mvn clean test
-   ```
-   No local Maven install? Use the bundled wrapper instead — it only needs a JDK 17 on your `PATH`:
-   ```
-   ./mvnw clean test
-   ```
+Report: `target/surefire-reports/`. Runs automatically on push via GitHub Actions (`.github/workflows/tests.yml`).
 
-Test output (pass/fail per scenario) prints to the console via Surefire; a full HTML/XML report is written to `target/surefire-reports/`. Request/response bodies are only logged when an assertion fails, so a clean run stays quiet.
+## Project structure
 
-`.env` is git-ignored — your token is never committed. CI (see below) sources the same variable from a GitHub Actions secret instead of a file, so no code path differs between local and CI runs.
-
-## Architectural decisions
-
-**Test-only Maven project.** There's no production code here, so everything lives under `src/test/java` rather than splitting `main`/`test` — this matches how real-world API-test repos are usually structured and keeps the `pom.xml` simple.
-
-**Layered package structure:**
+```text
+.
+├── pom.xml                        (Maven config — dependencies, Java 17)
+├── .env.example                   (token template)
+├── .github/workflows/tests.yml    (CI)
+└── src/test/
+    ├── java/com/atabank/gorest/
+    │   ├── client/
+    │   │   ├── BaseApiClient.java      (base request setup — base URL, auth header, logging)
+    │   │   └── UserApiClient.java      (every HTTP call for /users — create, get, list, update, patch, delete)
+    │   ├── model/
+    │   │   ├── User.java                (user object + builder)
+    │   │   └── ApiError.java            (shape of a validation error)
+    │   ├── config/
+    │   │   └── ConfigManager.java       (reads the token from an env var, or .env)
+    │   ├── util/
+    │   │   ├── TestDataFactory.java     (random test data — names, emails)
+    │   │   └── ResponseAssertions.java  (reusable assertions)
+    │   └── tests/
+    │       ├── BaseTest.java             (shared setup + auto cleanup)
+    │       ├── UserCrudTests.java
+    │       ├── UserAuthTests.java
+    │       ├── UserValidationTests.java
+    │       ├── UserNotFoundTests.java
+    │       └── UserEdgeCaseTests.java
+    └── resources/
+        ├── logback-test.xml             (log config)
+        └── schemas/                     (JSON schemas used to check response shape)
 ```
-client/   BaseApiClient (shared RequestSpecification: base URI, auth, fail-only logging)
-          UserApiClient (service layer — createUser, getUser, listUsers, updateUser, patchUser, deleteUser)
-model/    User (request/response POJO with a builder), ApiError (GoRest's [{field,message}] shape)
-config/   ConfigManager (env var → .env resolution for the API token/base URI)
-util/     TestDataFactory (Datafaker-driven dynamic data), ResponseAssertions (AssertJ-based helpers)
-tests/    BaseTest + 5 test classes, one per concern
-```
 
-- **Service-layer pattern.** Tests never call RestAssured's `given()` directly — they call `userClient.createUser(user)`, `userClient.getUser(id)`, etc. `UserApiClient` returns the raw `Response` so each test can assert whatever it needs (status, body, headers, timing), plus one convenience method, `createUserAndGet`, for tests that just need a valid fixture.
-- **Two client instances per test (`userClient`, `unauthClient`).** `BaseTest` wires up an authenticated client and a token-less one before each test, which makes 401/404-on-unauth scenarios a one-liner instead of threading a boolean flag through every method.
-- **Auto-cleanup of created users.** GoRest's free tier is a *shared public sandbox* — every user created by this suite is visible to everyone else using it. `BaseTest.trackForCleanup(id)` + an `@AfterEach` hook deletes anything a test created (swallowing cleanup failures so they don't mask the real test result). This also keeps tests independent of leftover data from previous runs.
-- **Collision-resistant test data.** GoRest requires globally unique emails. `TestDataFactory` combines Datafaker output with a random UUID fragment for every generated email, so parallel exam graders running this suite against the same public API don't collide with each other.
-- **Config resolution order: env var → `.env` file.** `ConfigManager` checks `System.getenv()` first, then falls back to a `.env` file via `dotenv-java`. The same test code then works unmodified locally (`.env`) and in CI (GitHub Actions secret injected as an env var) — no `if (isCI)` branching anywhere.
-- **Logging tuned for failures, not noise.** RestAssured's `enableLoggingOfRequestAndResponseIfValidationFails()` is wired into `BaseApiClient`, and `UserApiClient` logs method/path/status/duration for every call (INFO on 2xx, WARN with the response body otherwise) via SLF4J/Logback. A green run stays readable; a red run tells you exactly what request failed and why.
-- **AssertJ + a small `ResponseAssertions` utility** instead of ad hoc assertions per test — `assertStatus`, `assertUserMatches`, `assertValidationError`, `assertHasValidationErrorForField`, `assertErrorMessage` all read declaratively and give rich failure messages (they print the response body on mismatch).
-- **Parameterized tests** (`@ParameterizedTest` + `@ValueSource`) for the "missing required field" cases, so `name`/`email`/`gender`/`status` are each exercised without four near-duplicate test methods.
+## Design decisions
 
-## Scenarios chosen, and why
+- Tests never touch REST Assured directly — they go through `UserApiClient`. If the API changes, I change one file, not every test.
+- `BaseTest` sets up two clients before each test — one with a token, one without — so auth tests don't need a boolean flag threaded through everything.
+- Every user a test creates gets deleted afterward (`BaseTest` cleanup). GoRest's sandbox is public and shared with everyone else using a free token, so leaving junk behind isn't OK.
+- Names and emails are randomly generated each run (`TestDataFactory`), since GoRest requires unique emails and I don't want my tests colliding with someone else's.
+- The token is read from an env var first, `.env` second, so the same code works locally and in CI without changes.
+- Full request/response details only get logged when a test fails, so a passing run stays readable.
+- 422 and 404 bodies are checked against a JSON schema, not just specific fields — so a shape change on the error path breaks the suite too, not just the happy path.
 
-| Class | Scenario | Why it matters |
-|---|---|---|
-| `UserCrudTests` | Create, get, list, list-with-pagination, full update (PUT), partial update (PATCH), delete-then-confirm-404 | The core contract. PUT vs PATCH are tested separately because they have different semantics (full replace vs. partial) that are easy to get wrong; delete is verified by *re-fetching*, not just trusting the 204. |
-| `UserAuthTests` | POST with no token (401), POST with a garbage token (401), PUT/DELETE with no token | Along the way, this suite found that unauthenticated `PUT`/`DELETE` returns `404`, not the `401` that `POST` correctly returns. GoRest's docs define 404 as "no resource at this URL, *or it is owned by another token"* — the same 404-hides-existence pattern GitHub/Stripe use to avoid confirming a private resource exists to an unauthorized caller. But `GET /users/{id}` needs no auth and returns full user data to anyone, so there's nothing confidential here for that pattern to protect — this looks like an auth-middleware shortcut rather than deliberate security design. Either way, we assert the real (404) behavior rather than the "textbook" 401. |
-| `UserValidationTests` | Missing name/email/gender/status (422, parameterized), invalid email format, invalid gender, invalid status, duplicate email | These are the validation paths most likely to regress silently, and the ones a UI-only test suite would never catch. Duplicate-email is tested by creating the same payload twice in one test, not by assuming a fixed email exists. |
-| `UserNotFoundTests` | GET/PUT/DELETE on a non-existent numeric ID | Uses an ID far outside GoRest's real range (900,000,000+) rather than a hardcoded "does this ID happen to be free" guess. |
-| `UserEdgeCaseTests` | Unicode/accented name round-trip, JSON-schema validation of the response shape, response-time smoke check, `Content-Type` header check | Unicode handling is a classic encoding bug source. Schema validation catches shape regressions (extra/missing/renamed fields) that field-by-field assertions can miss. The time budget is intentionally generous (15s) — GoRest's free shared sandbox showed response times ranging from ~150ms to ~9.5s in this suite's own runs, so this is a "didn't hang" check, not a performance SLA. |
+## Scenarios
 
-That's 26 scenarios, well above the 10-scenario minimum — the goal was breadth across CRUD/auth/validation/not-found/edge-cases rather than padding one category.
+29 cases across 5 classes — CRUD, auth, validation, not-found, and edge cases. More than the 10 required, aiming for breadth over padding one category.
+
+### UserCrudTests (7)
+
+| # | Scenario | Expected | Remarks |
+|---|---|---|---|
+| 1 | Create user, valid data | `201`, response matches what was sent | |
+| 2 | Get user right after creating it | `200`, matches the created user | |
+| 3 | List users | `200`, non-empty, pagination header present | |
+| 4 | List `page=1` vs `page=2` | Both `200`, different sets of ids | proves paging actually changes the result, not just accepts the param |
+| 5 | Full update (`PUT`) | `200`, re-fetch confirms it saved | don't trust the write response alone — verify it actually persisted |
+| 6 | Partial update (`PATCH`), only `status` | `200`, only `status` changes | `PUT` and `PATCH` have different semantics, worth testing separately |
+| 7 | Delete, then `GET` again | `204` then `404` | proves the delete actually deleted it |
+
+### UserAuthTests (4)
+
+| # | Scenario | Expected | Remarks |
+|---|---|---|---|
+| 1 | `POST`, no token | `401` "Authentication failed" | |
+| 2 | `POST`, garbage token | `401` "Invalid Token" | |
+| 3 | `PUT`, no token | `404`, not `401` | found by testing, not assumed — see note below |
+| 4 | `DELETE`, no token | `404`, not `401`; user still exists after | same as above |
+
+Cases 3–4: unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` does. GoRest's docs say 404 also covers "owned by another token" — the same trick GitHub/Stripe use to avoid confirming a private resource exists to someone who shouldn't see it. But `GET /users/{id}` needs no token at all and returns full data to anyone, so there's nothing private here for that trick to protect. Looks more like an auth-middleware shortcut than a real security decision. Either way, I asserted what it actually does, not what I expected.
+
+### UserValidationTests (11)
+
+| # | Scenario | Expected | Remarks |
+|---|---|---|---|
+| 1–4 | Missing `name` / `email` / `gender` / `status` | `422`, field-level error | one parameterized test, 4 runs |
+| 5 | Invalid email format | `422` + schema check | schema check proves every 422 body has the same shape, not just this message |
+| 6 | Invalid `gender` value | `422` | |
+| 7 | Invalid `status` value | `422` | |
+| 8 | Same email twice | `201` then `422` "already been taken" | |
+| 9 | `PUT` with invalid email | `422` | validation on `POST` doesn't guarantee it's also checked on `PUT` |
+| 10 | `PUT` with invalid gender | `422` | |
+| 11 | `PATCH` with invalid status | `422` | proves a partial update still validates the field it touches |
+
+### UserNotFoundTests (3)
+
+Uses an id far outside GoRest's real range (900,000,000+) instead of guessing at a free one.
+
+| # | Scenario | Expected | Remarks |
+|---|---|---|---|
+| 1 | `GET` fake id | `404` + schema check | |
+| 2 | `PUT` fake id | `404` | |
+| 3 | `DELETE` fake id | `404` | |
+
+### UserEdgeCaseTests (4)
+
+| # | Scenario | Expected | Remarks |
+|---|---|---|---|
+| 1 | Unicode/accented name (`"Élodie O'Brïen-张 ❤️"`) | `201`, round-trips exactly | classic spot for encoding bugs |
+| 2 | Response shape on create | matches `user-schema.json` | catches field changes plain assertions would miss |
+| 3 | Response time on `GET /users` | under 15s | GoRest's free tier is sometimes slow (~9.5s seen in this suite's own runs) — this just checks it doesn't hang, not a performance SLA |
+| 4 | `Content-Type` header on `GET /users` | `application/json` | |
 
 ## What I'd do differently with more time
 
-- **Retry/backoff for the shared sandbox.** GoRest's free tier rate-limits and has variable latency; a `RestAssured` filter that retries once on 429 would make CI runs less prone to transient failure without hiding real bugs.
-- **Contract/offline testing.** Add a WireMock-backed test tier that runs against a stubbed GoRest, so schema/contract regressions can be caught without depending on a third-party sandbox's uptime, and so tests could run in an environment with no outbound network access.
-- **Allure reporting** for a richer HTML report (step-by-step request/response history per test) instead of relying on Surefire's plain-text output.
-- **Parallel test execution** — currently sequential to reduce 429 risk on the shared sandbox; with a dedicated (non-shared) test environment this suite could safely parallelize via JUnit 5's `junit-platform.properties`.
-- **Negative-path schema validation** (asserting the *shape* of 422/404 error bodies, not just specific field/message values) to catch error-contract regressions too.
-- **Property-based / boundary testing** for field length limits (e.g. extremely long names) — GoRest doesn't document a max length, and I didn't want to guess at asserting behavior I hadn't verified against the real API.
+- Retry logic for GoRest's rate limiting and slow responses
+- An offline/mocked version of these tests, so they don't depend on a third-party API being up
+- Allure or similar for a nicer report than plain Surefire output
+- Run tests in parallel — currently sequential to avoid hitting GoRest's rate limit
+- Boundary tests for field length limits — GoRest doesn't document a max, didn't want to guess at behavior I hadn't verified
+- A couple of OWASP-style checks, e.g. can a `POST` body set its own `id`, what happens with a malformed JSON body
 
 ## Assumptions
 
-- "Reliable" was interpreted to include *not polluting the shared public sandbox* — hence the auto-cleanup in `BaseTest`, even though the assignment doesn't ask for it explicitly.
-- Where the live API's behavior didn't match the assignment's implied expectations (the PUT/DELETE-without-auth → 404 case above), I tested and documented the real behavior rather than asserting the "expected" one.
+- Cleaning up test data isn't required by the assignment, but I did it anyway since GoRest's sandbox is shared publicly
+- Where GoRest's real behavior didn't match what I expected — the `PUT`/`DELETE`-without-auth returning `404` instead of `401` — I tested it and asserted the real behavior instead of what I assumed
