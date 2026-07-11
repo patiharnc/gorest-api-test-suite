@@ -2,7 +2,7 @@
 
 REST Assured + JUnit 5 tests for GoRest's public `/users` API ([gorest.co.in](https://gorest.co.in/public/v2)).
 
-37 tests, all run against the live API — no mocks.
+42 tests, all run against the live API — no mocks.
 
 ## How to run
 
@@ -61,7 +61,7 @@ Run a subset instead of the whole suite:
 
 ## Scenarios
 
-37 cases across 5 classes — CRUD, auth, validation, not-found, and edge cases.
+42 cases across 5 classes — CRUD, auth, validation, not-found, and edge cases.
 
 ### UserCrudTests (7)
 
@@ -86,7 +86,7 @@ Run a subset instead of the whole suite:
 
 Cases 3–4: unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` does. GoRest's docs say 404 also covers "owned by another token" — the same trick GitHub/Stripe use to avoid confirming a private resource exists to someone who shouldn't see it. But `GET /users/{id}` needs no token at all and returns full data to anyone, so there's nothing private here for that trick to protect. Looks more like an auth-middleware shortcut than a real security decision. Either way, I asserted what it actually does, not what I expected.
 
-### UserValidationTests (12)
+### UserValidationTests (13)
 
 | # | Scenario | Expected | Remarks |
 |---|---|---|---|
@@ -95,12 +95,13 @@ Cases 3–4: unauthenticated `PUT`/`DELETE` return `404`, not `401` like `POST` 
 | 6 | Invalid `gender` value | `422` | |
 | 7 | Invalid `status` value | `422` | |
 | 8 | Whitespace-only name (`"   "`) | `422` "can't be blank" | same rejection as a truly empty name — proves it's not just an empty-string check |
-| 9 | Same email twice | `201` then `422` "already been taken" | |
-| 10 | `PUT` with invalid email | `422` | validation on `POST` doesn't guarantee it's also checked on `PUT` |
-| 11 | `PUT` with invalid gender | `422` | |
-| 12 | `PATCH` with invalid status | `422` | proves a partial update still validates the field it touches |
+| 9 | Completely empty body (`{}`) | `422`, all 4 fields flagged at once | different from cases 1–4, which omit one field at a time — this confirms every field is independently validated even when none are present |
+| 10 | Same email twice | `201` then `422` "already been taken" | |
+| 11 | `PUT` with invalid email | `422` | validation on `POST` doesn't guarantee it's also checked on `PUT` |
+| 12 | `PUT` with invalid gender | `422` | |
+| 13 | `PATCH` with invalid status | `422` | proves a partial update still validates the field it touches |
 
-### UserNotFoundTests (3)
+### UserNotFoundTests (4)
 
 Uses an id far outside GoRest's real range (900,000,000+) instead of guessing at a free one.
 
@@ -109,8 +110,9 @@ Uses an id far outside GoRest's real range (900,000,000+) instead of guessing at
 | 1 | `GET` fake id | `404` + schema check | |
 | 2 | `PUT` fake id | `404` | |
 | 3 | `DELETE` fake id | `404` | |
+| 4 | Delete a real user, then delete it again | `204` then `404` | different from case 3 — this is an id that *did* exist, proving delete behaves the same whether the id never existed or just doesn't anymore |
 
-### UserEdgeCaseTests (11)
+### UserEdgeCaseTests (14)
 
 | # | Scenario | Expected | Remarks |
 |---|---|---|---|
@@ -122,20 +124,26 @@ Uses an id far outside GoRest's real range (900,000,000+) instead of guessing at
 | 6 | Name with leading/trailing whitespace (`"  John Doe  "`) | `201`, stored **exactly** as sent | GoRest doesn't trim it — a real data-quality gotcha (duplicate-looking records, failed lookups) worth knowing about, not a bug in our test |
 | 7 | Mixed-case `gender` (`"Male"`) | `201`, stored as `"male"` | accepted and silently normalized, not rejected |
 | 8 | Mixed-case `status` (`"Active"`) | `201`, stored as `"active"` | same normalization behavior as gender |
-| 9 | Response shape on create | matches `user-schema.json` | catches field changes plain assertions would miss |
-| 10 | Response time on `GET /users` | under 15s | GoRest's free tier is sometimes slow (~9.5s seen in this suite's own runs) — this just checks it doesn't hang, not a performance SLA |
-| 11 | `Content-Type` header on `GET /users` | `application/json` | |
+| 9 | `POST` body with a client-supplied `id` | `201`, server assigns its own id | confirms the server can't be tricked into honoring a caller-chosen id (mass-assignment style check) |
+| 10 | Structurally malformed JSON body | `400` "Bad request" | not a 500, not silently accepted — confirms GoRest handles broken input cleanly |
+| 11 | Valid JSON sent with `Content-Type: text/plain` | `422`, all 4 fields flagged, same as an empty body | GoRest never attempts to parse it as JSON at all if the header says otherwise |
+| 12 | Response shape on create | matches `user-schema.json` | catches field changes plain assertions would miss |
+| 13 | Response time on `GET /users` | under 15s | GoRest's free tier is sometimes slow (~9.5s seen in this suite's own runs) — this just checks it doesn't hang, not a performance SLA |
+| 14 | `Content-Type` header on `GET /users` | `application/json` | |
 
 ## What I'd do differently with more time
 
-- Retry logic for GoRest's rate limiting and slow responses
-- An offline/mocked version of these tests, so they don't depend on a third-party API being up
-- A couple of OWASP-style checks, e.g. can a `POST` body set its own `id`, what happens with a malformed JSON body
+**Needs real time to do properly, not a quick add:**
 
-Two things I considered and deliberately skipped, not just ran out of time for:
+- Concurrency / race-condition testing (e.g. two simultaneous `PATCH` requests on the same user) — needs a controlled environment with predictable latency to trust the result, which GoRest's shared free sandbox doesn't offer
 
-- **Parallel execution.** JUnit 5 supports it, but GoRest rate-limits at 90 requests/minute and this suite already sees response times up to ~9.5s on the shared free sandbox. Running in parallel would risk turning a stable, green suite flaky against infrastructure I don't control. Sequential execution is a tradeoff I'd revisit with a dedicated (non-shared) test environment.
-- **Allure or a similar HTML reporter.** Nicer to look at, but it needs either the separate Allure CLI or extra plugin setup to view — friction that works against the "clone and `mvn clean test`" bar this suite is meant to clear. Plain Surefire output already satisfies that.
+**Out of scope for this exam, but I'd add them for a real ongoing project:**
+
+- Retry/backoff for GoRest's rate limiting and slow responses
+- An offline/mocked test tier, so tests don't depend on a third-party API's uptime
+- Parallel test execution — skipped to avoid flaking against GoRest's rate limits
+- Bulk/volume testing (e.g. creating and cleaning up 100 users) — GoRest has no bulk endpoint, and looping single requests that many times would blow past its rate limit
+- Allure or a similar HTML reporter — skipped since it needs extra tooling beyond `mvn clean test`
 
 ## Assumptions
 

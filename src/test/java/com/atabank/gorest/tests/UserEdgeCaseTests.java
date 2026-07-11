@@ -1,7 +1,9 @@
 package com.atabank.gorest.tests;
 
+import com.atabank.gorest.model.ApiError;
 import com.atabank.gorest.model.User;
 import com.atabank.gorest.util.TestDataFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -131,6 +133,49 @@ class UserEdgeCaseTests extends BaseTest {
 
         assertStatus(response, 201);
         assertThat(response.jsonPath().getString("status")).isEqualTo("active");
+    }
+
+    // Verified via curl: a client-supplied id in the POST body is silently ignored — the
+    // server always assigns its own. Worth confirming explicitly rather than assuming;
+    // an API that *did* honor a client-supplied id would let a caller guess/collide with
+    // another record's id (a mass-assignment-style issue).
+
+    @Test
+    @DisplayName("A client-supplied id in the POST body is ignored — the server assigns its own")
+    void createUser_clientSuppliedId_isIgnored() {
+        long clientSuppliedId = 999_999_999L;
+        Map<String, Object> payload = TestDataFactory.validUserMap();
+        payload.put("id", clientSuppliedId);
+
+        Response response = userClient.createUser(payload);
+        trackForCleanup(response.jsonPath().getLong("id"));
+
+        assertStatus(response, 201);
+        assertThat(response.jsonPath().getLong("id")).isNotEqualTo(clientSuppliedId);
+    }
+
+    // Verified via curl: structurally broken JSON returns a clean 400, not a 500 or a
+    // silently-accepted garbage record — and sending valid JSON under the wrong
+    // Content-Type header means GoRest never attempts to parse it as JSON at all, so it's
+    // treated the same as an empty body (all four fields flagged as blank).
+
+    @Test
+    @DisplayName("A structurally malformed JSON body returns 400, not a 500 or silent failure")
+    void createUser_malformedJsonBody_returns400() {
+        Response response = userClient.createUserWithRawBody("{\"name\":\"Broken\", \"email\":");
+
+        assertStatus(response, 400);
+    }
+
+    @Test
+    @DisplayName("A valid JSON body sent with the wrong Content-Type is never parsed as JSON")
+    void createUser_wrongContentType_returns422AsIfBodyWereEmpty() throws Exception {
+        String validJson = new ObjectMapper().writeValueAsString(TestDataFactory.validUserMap());
+
+        Response response = userClient.createUserWithContentType(validJson, "text/plain");
+
+        assertStatus(response, 422);
+        assertThat(response.as(ApiError[].class)).hasSize(4);
     }
 
     @Test

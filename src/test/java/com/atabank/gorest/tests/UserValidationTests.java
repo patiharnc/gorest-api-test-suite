@@ -62,6 +62,18 @@ class UserValidationTests extends BaseTest {
     }
 
     @Test
+    @DisplayName("An empty JSON body returns 422 with every required field flagged at once")
+    void createUser_emptyBody_returns422WithAllFieldsFlagged() {
+        Response response = userClient.createUser(Map.of());
+
+        assertStatus(response, 422);
+        assertHasValidationErrorForField(response, "name");
+        assertHasValidationErrorForField(response, "email");
+        assertHasValidationErrorForField(response, "gender");
+        assertHasValidationErrorForField(response, "status");
+    }
+
+    @Test
     @DisplayName("A whitespace-only name returns 422, same as a genuinely blank one")
     void createUser_whitespaceOnlyName_returns422() {
         Map<String, Object> payload = TestDataFactory.validUserMap();

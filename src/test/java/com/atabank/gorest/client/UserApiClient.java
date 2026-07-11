@@ -43,6 +43,23 @@ public class UserApiClient extends BaseApiClient {
         return createUser(user).then().extract().as(User.class);
     }
 
+    /** Sends the given text as-is, bypassing JSON serialization — for structurally malformed body tests. */
+    public Response createUserWithRawBody(String rawBody) {
+        return call("POST", USERS_PATH, () -> given().spec(requestSpec())
+                .body(rawBody)
+                .when()
+                .post(USERS_PATH));
+    }
+
+    /** Sends already-serialized JSON text under a different Content-Type header. */
+    public Response createUserWithContentType(String rawJsonBody, String contentType) {
+        return call("POST", USERS_PATH, () -> given().spec(requestSpec())
+                .contentType(contentType)
+                .body(rawJsonBody)
+                .when()
+                .post(USERS_PATH));
+    }
+
     public Response getUser(long id) {
         String path = USERS_PATH + "/" + id;
         return call("GET", path, () -> given().spec(requestSpec())

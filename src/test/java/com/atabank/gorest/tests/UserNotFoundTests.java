@@ -1,6 +1,7 @@
 package com.atabank.gorest.tests;
 
 import com.atabank.gorest.model.User;
+import com.atabank.gorest.util.TestDataFactory;
 import io.restassured.response.Response;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -46,5 +47,16 @@ class UserNotFoundTests extends BaseTest {
         Response response = userClient.deleteUser(nonExistentUserId());
 
         assertStatus(response, 404);
+    }
+
+    @Test
+    @DisplayName("Deleting an already-deleted user returns 404, same as an id that never existed")
+    void deleteUser_alreadyDeleted_returns404() {
+        User existing = userClient.createUserAndGet(TestDataFactory.randomUser());
+        assertStatus(userClient.deleteUser(existing.getId()), 204);
+
+        Response secondDelete = userClient.deleteUser(existing.getId());
+
+        assertStatus(secondDelete, 404);
     }
 }
