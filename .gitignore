@@ -1,0 +1,20 @@
+# Secrets
+.env
+
+# Build output
+target/
+*.class
+
+# Local portable toolchain (downloaded, not part of the repo)
+.tools/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Logs
+*.log
