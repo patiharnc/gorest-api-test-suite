@@ -1,6 +1,9 @@
 # Secrets
 .env
 
+# Personal scratch notes, not part of the submission
+LEARNING_GUIDE_TH.md
+
 # Build output
 target/
 *.class

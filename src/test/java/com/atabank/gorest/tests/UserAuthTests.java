@@ -37,12 +37,13 @@ class UserAuthTests extends BaseTest {
     }
 
     /*
-     * Verified against the live API: unauthenticated PUT/DELETE on an existing resource
-     * returns 404 "Resource not found", not 401 — unlike POST, which returns 401
-     * "Authentication failed". GoRest's auth middleware appears to resolve the resource
-     * (and hide its existence) before checking auth on single-resource write routes.
-     * Asserting the real behavior here rather than the "expected" 401 documents that
-     * inconsistency instead of masking it.
+     * Verified against the live API: unauthenticated PUT/DELETE returns 404, not 401
+     * (unlike POST, which correctly 401s). GoRest's docs define 404 as "no resource at
+     * this URL, or it is owned by another token" — the same 404-hides-existence pattern
+     * GitHub/Stripe use for private resources. But GET /users/{id} needs no auth and
+     * returns full data to anyone, so there's nothing confidential here for that pattern
+     * to protect — this looks like an auth-middleware shortcut, not a security control.
+     * We assert the real (404) behavior rather than the "textbook" 401.
      */
     @Test
     @DisplayName("PUT /users/{id} with no Authorization header returns 404, not 401 (documented API quirk)")
