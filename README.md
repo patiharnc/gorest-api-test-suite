@@ -83,6 +83,7 @@ Run a subset instead of the whole suite:
 - Full request/response details only get logged when a test fails, so a passing run stays readable.
 - 422 and 404 bodies are checked against a JSON schema, not just specific fields — so a shape change on the error path breaks the suite too, not just the happy path.
 - A `@BeforeAll` health check in `BaseTest` fails fast with one clear message if GoRest returns a 5xx or isn't reachable at all — found this necessary the hard way when GoRest itself went down mid-build (a real Cloudflare outage), which without this check produced dozens of confusing scattered failures, including misleading `NullPointerException`s. It deliberately fails the build rather than skipping quietly, so `mvn clean test` never reports success when nothing was actually verified.
+- `BaseApiClient` sets a 15s connection/socket timeout on every request. Found this gap during a second GoRest outage that hung instead of erroring — without a timeout, a request can wait on the OS's own TCP timeout (minutes), which defeats the point of failing fast.
 
 ## Scenarios
 
